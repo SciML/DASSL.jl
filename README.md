@@ -1,7 +1,7 @@
 DASSL.jl
 ========
 
-[![Build Status](https://github.com/SciML/DASSL.jl/workflows/CI/badge.svg)](https://github.com/SciML/DASSL.jl/actions?query=workflow%3ACI)
+[![Build Status](https://github.com/SciML/DASSL.jl/actions/workflows/Tests.yml/badge.svg)](https://github.com/SciML/DASSL.jl/actions/workflows/Tests.yml)
 [![Coverage Status](https://img.shields.io/coveralls/SciML/DASSL.jl.svg)](https://coveralls.io/r/SciML/DASSL.jl)
 
 This is an implementation of the DASSL algorithm for solving differential
