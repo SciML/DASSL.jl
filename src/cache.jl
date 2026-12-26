@@ -239,39 +239,6 @@ function get_history_t(cache::DASSLCache, ord::Integer)
 end
 
 """
-    get_history_y(cache, ord)
-
-Get a vector of the last `ord` y vectors for interpolation.
-Returns references from oldest to newest within the window.
-Note: This allocates a small vector - use get_history_y! for zero-allocation version.
-"""
-function get_history_y(cache::DASSLCache, ord::Integer)
-    n = min(ord, cache.hist_len)
-    y_vec = Vector{eltype(cache.y_hist)}(undef, n)
-    start_idx = cache.hist_len - n + 1
-    @inbounds for i in 1:n
-        y_vec[i] = get_y_at(cache, start_idx + i - 1)
-    end
-    return y_vec
-end
-
-"""
-    get_history_dy(cache, ord)
-
-Get a vector of the last `ord` dy vectors for interpolation.
-Returns references from oldest to newest within the window.
-"""
-function get_history_dy(cache::DASSLCache, ord::Integer)
-    n = min(ord, cache.hist_len)
-    dy_vec = Vector{eltype(cache.dy_hist)}(undef, n)
-    start_idx = cache.hist_len - n + 1
-    @inbounds for i in 1:n
-        dy_vec[i] = get_dy_at(cache, start_idx + i - 1)
-    end
-    return dy_vec
-end
-
-"""
     get_history_t!(cache, ord)
 
 Get the last `ord` time values into the pre-allocated work buffer.
