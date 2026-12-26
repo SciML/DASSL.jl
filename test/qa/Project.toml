@@ -10,6 +10,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 [compat]
 AllocCheck = "0.2"
 Aqua = "0.8"
+DASSL = "3.2.1"
 LinearAlgebra = "1"
 SafeTestsets = "0.1, 1"
 SciMLTesting = "2.4"
