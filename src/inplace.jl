@@ -534,12 +534,14 @@ function dasslSolve!(
         maxstep = Inf,
         minstep = 0,
         maxorder = MAXORDER,
-        dy0 = zero(y0),
+        dy0 = nothing,
         norm = dassl_norm,
         factorize_jacobian = true,
         verbose = DEVerbosity(Standard()),
         kwargs...
     ) where {T}
+    _check_fast_scalar_indexing(y0)
+    dy0 = isnothing(dy0) ? zero(y0) : dy0
 
     # Clear history and initialize with initial conditions
     clear_history!(cache)
