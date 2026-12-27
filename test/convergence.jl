@@ -146,3 +146,22 @@ end
         @test rel_errors[1] > rel_errors[end]
     end
 end
+
+@testset "Native numerical Jacobian" begin
+    for T in (Float32, Float64, BigFloat)
+        n_calls = Ref(0)
+        function residual(t, y, dy)
+            n_calls[] += 1
+            return [dy[1] + 2y[1] + y[2], y[1] - y[2]]
+        end
+        jacobian = DASSL.numerical_jacobian(residual, T(1.0e-3), T(1.0e-5), DASSL.dassl_weights)
+        jac = @inferred jacobian(zero(T), T[1, 2], T[0.5, -0.75], T(4))
+        @test jac ≈ T[6 1; 1 -1] rtol = 16sqrt(eps(T))
+        @test n_calls[] == 3
+        @test size(jacobian(zero(T), T[], T[], T(4))) == (0, 0)
+        @test n_calls[] == 3
+    end
+
+    bad_jacobian = DASSL.numerical_jacobian((t, y, dy) -> [t], 1.0e-3, 1.0e-5, DASSL.dassl_weights)
+    @test_throws DimensionMismatch bad_jacobian(0.0, ones(2), ones(2), 4.0)
+end

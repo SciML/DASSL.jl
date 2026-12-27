@@ -5,7 +5,7 @@ export DASSLCache, alg_cache
 
 using ArrayInterface: fast_scalar_indexing
 using DiffEqBase: DEVerbosity
-using LinearAlgebra: I, diagm, factorize, lu
+using LinearAlgebra: I, factorize, lu
 using PrecompileTools: @compile_workload, @setup_workload
 using SciMLBase: DAEProblem, SciMLBase
 using SciMLLogging: SciMLLogging, Standard, @SciMLMessage
@@ -856,15 +856,28 @@ function numerical_jacobian(F, reltol, abstol, weights)
         # delta for approximation of jacobian.  I removed the
         # sign(h_next*dy0) from the definition of delta because it was
         # causing trouble when dy0==0 (which happens for ord==1)
-        edelta = diagm(0 => max.(abs.(y), abs.(h * dy), wt) * sqrt(ep))
+        sqrt_ep = sqrt(ep)
+        delta = @. max(abs(y), abs(h * dy), wt) * sqrt_ep
 
         b = dy - a * y
         f(y1) = F(t, y1, a * y1 + b)
 
         n = length(y)
         jac = Array{eltype(y)}(undef, n, n)
+        n == 0 && return jac
+        f0 = f(y)
+        length(f0) == n || throw(DimensionMismatch(lazy"Expected $n residual entries, got $(length(f0))"))
+        zero_delta = zero(eltype(delta))
+        perturbation = fill(zero_delta, n)
         for i in 1:n
-            jac[:, i] = (f(y + edelta[:, i]) - f(y)) / edelta[i, i]
+            delta_i = delta[i]
+            perturbation[i] = delta_i
+            fi = f(y + perturbation)
+            perturbation[i] = zero_delta
+            length(fi) == n || throw(DimensionMismatch(lazy"Expected $n residual entries, got $(length(fi))"))
+            for (j, (perturbed, unperturbed)) in enumerate(zip(fi, f0))
+                jac[j, i] = (perturbed - unperturbed) / delta_i
+            end
         end
 
         return jac
