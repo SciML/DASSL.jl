@@ -316,18 +316,18 @@ function stepper!(
         alphas -= 1 / j
     end
 
-    if cache.hist_len == 1
+    a = if cache.hist_len == 1
         # First step: use initial conditions
         copyto!(cache.dy0, get_latest_dy(cache))
         # y0 = y[1] + h_next * dy[1]
         y_last = get_latest_y(cache)
         @. cache.y0 = y_last + h_next * cache.dy0
-        a = 2 / h_next
+        2 / h_next
     else
         # Use predictor (in-place interpolation)
         interpolateDerivativeAt!(cache.dy0, tk, yk, t_next)
         interpolateAt!(cache.y0, tk, yk, t_next)
-        a = -alphas / h_next
+        -alphas / h_next
     end
 
     # Newton function closure (computes residual in-place)
