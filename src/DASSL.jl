@@ -867,6 +867,7 @@ function numerical_jacobian(F, reltol, abstol, weights)
         n == 0 && return jac
         f0 = f(y)
         length(f0) == n || throw(DimensionMismatch(lazy"Expected $n residual entries, got $(length(f0))"))
+        f0 = collect(f0)
         zero_delta = zero(eltype(delta))
         perturbation = fill(zero_delta, n)
         for i in 1:n
