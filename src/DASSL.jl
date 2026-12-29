@@ -124,11 +124,11 @@ function dasslStep(
         h = min(h, maxstep, tstop - tout[end])
 
         if h < hmin
-            @SciMLMessage("Stepsize too small (h=$h at t=$(tout[end]))", verbose, :stepsize_too_small)
+            @SciMLMessage("Stepsize too small (h=$h at t=$(tout[end]))", verbose, :dt_min_unstable)
             throw(DomainError("Stepsize too small (h=$h at t=$(tout[end])."))
             break
         elseif num_fail >= -2 / 3 * log(eps(one(tstart)))
-            @SciMLMessage("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end]))", verbose, :too_many_failures)
+            @SciMLMessage("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end]))", verbose, :max_iters)
             throw(ErrorException("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end])."))
             break
         end
