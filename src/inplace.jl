@@ -382,44 +382,6 @@ end
 # ============================================================================
 
 """
-    errorEstimates!(errors, cache, normy, k) -> errors
-
-Compute error estimates for orders k-2, k-1, k, and possibly k+1.
-Writes to the provided errors vector.
-"""
-function errorEstimates!(
-        errors::AbstractVector,
-        cache::DASSLCache,
-        normy,
-        k::Integer
-    )
-    nsteps = cache.hist_len
-    h = get_t_at(cache, nsteps) - get_t_at(cache, nsteps - 1)
-
-    # Get views for interpolation (zero-allocation via work buffers)
-    for order in max(k - 2, 1):k
-        t_view = get_history_t!(cache, order + 2)
-        y_view = get_history_y!(cache, order + 2)
-        interpolateHighestDerivative!(cache.ytmp, t_view, y_view)
-        errors[order] = h^(order + 1) * normy(cache.ytmp)
-    end
-
-    # Compute k+1 order estimate if steps are equal
-    if nsteps >= k + 3
-        t_view = get_history_t!(cache, k + 3)
-        if _all_steps_equal(t_view)
-            y_view = get_history_y!(cache, k + 3)
-            interpolateHighestDerivative!(cache.ytmp, t_view, y_view)
-            if length(errors) > k
-                errors[k + 1] = h^(k + 2) * normy(cache.ytmp)
-            end
-        end
-    end
-
-    return errors
-end
-
-"""
     errorEstimates_cache!(cache, normy, k) -> ne
 
 Compute error estimates for orders k-2 through k (and possibly k+1) using
