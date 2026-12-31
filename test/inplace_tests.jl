@@ -2,6 +2,27 @@ using DASSL
 using SciMLBase: DAEProblem, solve
 using Test
 
+@testset "Minimum step size" begin
+    u0, du0, tspan = [1.0], [-1.0], (0.0, 1.0)
+
+    @testset "In-place" begin
+        residual!(out, du, u, p, t) = (out .= du .+ u)
+        prob = DAEProblem{true}(residual!, du0, u0, tspan)
+        @test_throws DomainError solve(prob, dassl(); dt = 0.125, dtmin = 0.25)
+    end
+
+    @testset "Out-of-place" begin
+        residual(du, u, p, t) = du .+ u
+        prob = DAEProblem{false}(residual, du0, u0, tspan)
+        @test_throws DomainError try
+            solve(prob, dassl(); dt = 0.125, dtmin = 0.25)
+        catch err
+            err isa TaskFailedException || rethrow()
+            throw(last(Base.current_exceptions(err.task; backtrace = false)).exception)
+        end
+    end
+end
+
 @testset "In-Place Operations" begin
     @testset "Cache allocation" begin
         u0 = [1.0, 2.0]
