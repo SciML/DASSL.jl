@@ -316,18 +316,18 @@ function stepper!(
         alphas -= 1 / j
     end
 
-    if cache.hist_len == 1
+    a = if cache.hist_len == 1
         # First step: use initial conditions
         copyto!(cache.dy0, get_latest_dy(cache))
         # y0 = y[1] + h_next * dy[1]
         y_last = get_latest_y(cache)
         @. cache.y0 = y_last + h_next * cache.dy0
-        a = 2 / h_next
+        2 / h_next
     else
         # Use predictor (in-place interpolation)
         interpolateDerivativeAt!(cache.dy0, tk, yk, t_next)
         interpolateAt!(cache.y0, tk, yk, t_next)
-        a = -alphas / h_next
+        -alphas / h_next
     end
 
     # Newton function closure (computes residual in-place)
@@ -534,12 +534,14 @@ function dasslSolve!(
         maxstep = Inf,
         minstep = 0,
         maxorder = MAXORDER,
-        dy0 = zero(y0),
+        dy0 = nothing,
         norm = dassl_norm,
         factorize_jacobian = true,
         verbose = DEVerbosity(Standard()),
         kwargs...
     ) where {T}
+    _check_fast_scalar_indexing(y0)
+    dy0 = isnothing(dy0) ? zero(y0) : dy0
 
     # Clear history and initialize with initial conditions
     clear_history!(cache)
@@ -592,10 +594,10 @@ function dasslSolve!(
         h = min(h, maxstep, tspan[2] - tout[end])
 
         if h < hmin
-            @SciMLMessage("Stepsize too small (h=$h at t=$(tout[end]))", verbose, :stepsize_too_small)
+            @SciMLMessage("Stepsize too small (h=$h at t=$(tout[end]))", verbose, :dt_min_unstable)
             throw(DomainError("Stepsize too small (h=$h at t=$(tout[end])."))
         elseif num_fail >= -2 / 3 * log(eps(one(tspan[1])))
-            @SciMLMessage("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end]))", verbose, :too_many_failures)
+            @SciMLMessage("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end]))", verbose, :max_iters)
             throw(ErrorException("Too many ($num_fail) failed steps"))
         end
 

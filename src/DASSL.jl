@@ -46,6 +46,20 @@ mutable struct JacData{T <: Real, M}
     jac::M # Jacobian matrix for the newton solver
 end
 
+function _check_fast_scalar_indexing(y0)
+    if !fast_scalar_indexing(y0)
+        throw(
+            ArgumentError(
+                "DASSL requires arrays that support fast scalar indexing. " *
+                    "GPU arrays (like CuArray, ROCArray) and JLArrays are not supported " *
+                    "because the numerical Jacobian computation requires element-wise access. " *
+                    "Please use CPU arrays (Vector, Array) or provide an analytical Jacobian."
+            )
+        )
+    end
+    return nothing
+end
+
 function dasslStep(
         channel,
         F,
@@ -57,7 +71,7 @@ function dasslStep(
         maxstep = Inf,
         minstep = 0,
         maxorder = MAXORDER,
-        dy0 = zero(y0),
+        dy0 = nothing,
         tstop = Inf,
         norm = dassl_norm,
         weights = dassl_weights,
@@ -66,16 +80,8 @@ function dasslStep(
         verbose = DEVerbosity(Standard()),
         args...
     ) where {T <: Number}
-    if !fast_scalar_indexing(y0)
-        throw(
-            ArgumentError(
-                "DASSL requires arrays that support fast scalar indexing. " *
-                    "GPU arrays (like CuArray, ROCArray) and JLArrays are not supported " *
-                    "because the numerical Jacobian computation requires element-wise access. " *
-                    "Please use CPU arrays (Vector, Array) or provide an analytical Jacobian."
-            )
-        )
-    end
+    _check_fast_scalar_indexing(y0)
+    dy0 = isnothing(dy0) ? zero(y0) : dy0
     n = length(y0)
     jd = JacData(zero(tstart), zeros(T, n, n)) # generate a dummy
     # jacobian, it will be replaced by
@@ -118,11 +124,11 @@ function dasslStep(
         h = min(h, maxstep, tstop - tout[end])
 
         if h < hmin
-            @SciMLMessage("Stepsize too small (h=$h at t=$(tout[end]))", verbose, :stepsize_too_small)
+            @SciMLMessage("Stepsize too small (h=$h at t=$(tout[end]))", verbose, :dt_min_unstable)
             throw(DomainError("Stepsize too small (h=$h at t=$(tout[end])."))
             break
         elseif num_fail >= -2 / 3 * log(eps(one(tstart)))
-            @SciMLMessage("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end]))", verbose, :too_many_failures)
+            @SciMLMessage("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end]))", verbose, :max_iters)
             throw(ErrorException("Too many ($num_fail) failed steps in a row (h=$h at t=$(tout[end])."))
             break
         end
@@ -306,7 +312,9 @@ y0 = [0.0, 1.0]
 
 See also: [`dasslIterator`](@ref), [`dassl`](@ref)
 """
-function dasslSolve(F, y0::AbstractVector, tspan; dy0 = zero(y0), args...)
+function dasslSolve(F, y0::AbstractVector, tspan; dy0 = nothing, args...)
+    _check_fast_scalar_indexing(y0)
+    dy0 = isnothing(dy0) ? zero(y0) : dy0
     tout = Array{typeof(tspan[1])}(undef, 1)
     yout = Array{typeof(y0)}(undef, 1)
     dyout = Array{typeof(y0)}(undef, 1)
