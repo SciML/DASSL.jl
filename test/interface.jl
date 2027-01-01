@@ -6,6 +6,25 @@ using Test
 using JLArrays
 
 @testset "Interface Compatibility" begin
+    @testset "Out-of-place producer exhaustion" begin
+        residual(t, y, dy) = dy .- 2.0
+        y0, dy0 = [1.0], [2.0]
+        tstop = 0.5
+        # Use binary-exact step sizes for the affine reference solution.
+        options = (; dy0, tstop, initstep = 0.125, maxstep = 0.125)
+
+        steps = collect(dasslIterator(residual, y0, 0.0; options...))
+        @test last(steps)[1] == tstop
+        @test all(0.0 < t && only(y) ≈ 1.0 + 2.0 * t && only(dy) ≈ 2.0 for (t, y, dy) in steps)
+
+        # A shorter producer interval makes the solver consume the channel to exhaustion.
+        times, states, derivatives = dasslSolve(residual, y0, (0.0, 1.0); options...)
+        @test first(times) == 0.0
+        @test last(times) == tstop
+        @test last(states) ≈ [2.0]
+        @test last(derivatives) ≈ [2.0]
+    end
+
     @testset "BigFloat support" begin
         # Test that DASSL works with arbitrary precision arithmetic
         F(t, y, dy) = dy .+ y  # Simple ODE: dy/dt = -y

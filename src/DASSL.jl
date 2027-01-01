@@ -255,7 +255,16 @@ end
 See also: [`dasslSolve`](@ref), [`dassl`](@ref)
 """
 function dasslIterator(F, y0, t0; args...)
-    return Channel((channel) -> dasslStep(channel, F, y0, t0; args...))
+    channel, _ = _start_dassl_producer(F, y0, t0; args...)
+    return channel
+end
+
+function _start_dassl_producer(F, y0, t0; args...)
+    channel = Channel()
+    producer = Task(() -> dasslStep(channel, F, y0, t0; args...))
+    bind(channel, producer)
+    yield(producer)
+    return channel, producer
 end
 
 """
@@ -321,14 +330,17 @@ function dasslSolve(F, y0::AbstractVector, tspan; dy0 = nothing, args...)
     tout[1] = tspan[1]
     yout[1] = y0
     dyout[1] = dy0
-    for (t, y, dy) in dasslIterator(F, y0, tspan[1]; dy0 = dy0, tstop = tspan[end], args...)
+    channel, producer = _start_dassl_producer(F, y0, tspan[1]; dy0 = dy0, tstop = tspan[end], args...)
+    for (t, y, dy) in channel
         push!(tout, t)
         push!(yout, y)
         push!(dyout, dy)
         if t >= tspan[end]
-            break
+            return (tout, yout, dyout)
         end
     end
+    # Julia 1.10 can end channel iteration without surfacing the producer's exception.
+    wait(producer)
     return (tout, yout, dyout)
 end
 
