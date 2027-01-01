@@ -2,6 +2,22 @@ using DASSL
 using SciMLBase: DAEProblem, solve
 using Test
 
+struct CloseOnStepFailure{F}
+    residual::F
+end
+
+function DASSL.dasslStep(
+        channel, f::CloseOnStepFailure, y0::AbstractVector{T}, t0::Real; kwargs...
+    ) where {T <: Number}
+    try
+        return DASSL.dasslStep(channel, f.residual, y0, t0; kwargs...)
+    catch
+        # Close before yielding back to the collector, independent of the bind callback.
+        close(channel, TaskFailedException(current_task()))
+        rethrow()
+    end
+end
+
 @testset "Minimum step size" begin
     u0, du0, tspan = [1.0], [-1.0], (0.0, 1.0)
 
@@ -19,6 +35,17 @@ using Test
         catch err
             err isa TaskFailedException || rethrow()
             throw(last(Base.current_exceptions(err.task; backtrace = false)).exception)
+        end
+    end
+
+    @testset "Out-of-place with an already closed channel" begin
+        residual(t, u, du) = du .+ u
+        @test_throws TaskFailedException try
+            dasslSolve(CloseOnStepFailure(residual), u0, tspan; dy0 = du0, initstep = 0.125, minstep = 0.25)
+        catch err
+            err isa TaskFailedException || rethrow()
+            @test last(Base.current_exceptions(err.task; backtrace = false)).exception isa DomainError
+            rethrow()
         end
     end
 end
