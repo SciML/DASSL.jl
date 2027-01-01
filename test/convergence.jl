@@ -146,3 +146,43 @@ end
         @test rel_errors[1] > rel_errors[end]
     end
 end
+
+@testset "Native numerical Jacobian" begin
+    for T in (Float32, Float64, BigFloat)
+        n_calls = Ref(0)
+        function residual(t, y, dy)
+            n_calls[] += 1
+            return [dy[1] + 2y[1] + y[2], y[1] - y[2]]
+        end
+        jacobian = DASSL.numerical_jacobian(residual, T(1.0e-3), T(1.0e-5), DASSL.dassl_weights)
+        jac = @inferred jacobian(zero(T), T[1, 2], T[0.5, -0.75], T(4))
+        @test jac ≈ T[6 1; 1 -1] rtol = 16sqrt(eps(T))
+        @test n_calls[] == 3
+        @test size(jacobian(zero(T), T[], T[], T(4))) == (0, 0)
+        @test n_calls[] == 3
+    end
+
+    bad_jacobian = DASSL.numerical_jacobian((t, y, dy) -> [t], 1.0e-3, 1.0e-5, DASSL.dassl_weights)
+    @test_throws DimensionMismatch bad_jacobian(0.0, ones(2), ones(2), 4.0)
+
+    @testset "Alternating residual buffers" begin
+        buffers = (zeros(2), zeros(2))
+        n_calls = Ref(0)
+        function alternating_residual(t, y, dy)
+            n_calls[] += 1
+            buffer = buffers[isodd(n_calls[]) ? 1 : 2]
+            return buffer .= dy .+ y
+        end
+
+        y0 = [1.0, 2.0]
+        dy0 = [-1.0, -2.0]
+        jacobian = DASSL.numerical_jacobian(alternating_residual, 1.0e-3, 1.0e-5, DASSL.dassl_weights)
+        @test jacobian(0.0, y0, dy0, 4.0) ≈ 5I
+        @test n_calls[] == 3
+
+        n_calls[] = 0
+        t, y, _ = dasslSolve(alternating_residual, y0, [0.0, 0.1]; dy0)
+        @test t[end] == 0.1
+        @test y[end] ≈ exp(-0.1) .* y0 rtol = 1.0e-3
+    end
+end
